@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>VERBSPACE</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; touch-action:none; -webkit-tap-highlight-color:transparent; }
+body {
+  background: #111;
+  color: #000;
+  font-family: 'Courier New', monospace;
+  overflow: hidden;
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+canvas { display: block; image-rendering: pixelated; }
+
+.screen {
+  display: none;
+  position: fixed;
+  inset: 0;
+  flex-direction: column;
+  align-items: center;
+  background: #fff;
+  z-index: 10;
+}
+.screen.active { display: flex; }
+/* Screens that need centering */
+#titleScreen, #gameScreen, #gameOverScreen { justify-content: center; }
+
+/* TITLE */
+#titleCanvas { position: absolute; inset: 0; display: block; }
+.title-content {
+  position: relative; z-index: 2;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+}
+.title-word {
+  font-size: clamp(36px, 10vw, 60px);
+  font-weight: 900; letter-spacing: 8px; color: #000;
+}
+.title-sub {
+  font-size: clamp(9px, 2.5vw, 12px);
+  letter-spacing: 5px; color: #888; margin-bottom: 36px;
+  font-style: italic;
+}
+.pxbtn {
+  background: #000; color: #fff; border: none;
+  font-family: 'Courier New', monospace;
+  font-size: clamp(12px, 3.5vw, 15px);
+  letter-spacing: 3px; padding: 14px 32px; cursor: pointer;
+  box-shadow: 4px 4px 0 #aaa;
+}
+.pxbtn:active { transform: translate(3px,3px); box-shadow: 1px 1px 0 #aaa; }
+.pxbtn.outline {
+  background: #fff; color: #000;
+  border: 2px solid #000; box-shadow: 4px 4px 0 #ccc;
+}
+
+/* LESSON */
+#lessonScreen { padding: 0; gap: 0; overflow: hidden; justify-content: flex-start; }
+.ls-scroll {
+  flex: 1; overflow-y: scroll; -webkit-overflow-scrolling: touch;
+  min-height: 0; width: 100%;
+  padding: 28px 20px 16px;
+  display: block;
+}
+.ls-footer {
+  width: 100%; background: #fff; border-top: 2px solid #000;
+  padding: 16px 20px; display: flex; justify-content: center; flex-shrink: 0;
+}
+.ls-title {
+  font-size: clamp(11px, 3vw, 15px); font-weight: 900;
+  letter-spacing: 2px; border-bottom: 2px solid #000;
+  padding-bottom: 6px; width: 100%; max-width: 500px; text-align: center;
+}
+.ls-rule {
+  font-size: clamp(9px, 2.2vw, 11px); line-height: 1.6;
+  max-width: 500px; text-align: center; color: #333;
+}
+.ls-table { width: 100%; max-width: 500px; border-collapse: collapse; }
+.ls-table td, .ls-table th {
+  border: 1px solid #000; padding: 4px 6px;
+  font-family: 'Courier New', monospace;
+  font-size: clamp(8px, 2vw, 10px); text-align: center;
+}
+.ls-table th { background: #000; color: #fff; font-weight: 700; }
+
+/* GAME canvas wrapper */
+#gameScreen { background: #111; align-items: center; justify-content: center; }
+
+/* QUESTION */
+#questionOverlay {
+  position: fixed; inset: 0; background: #fff; z-index: 50;
+  display: none; flex-direction: column;
+  align-items: center; justify-content: center; padding: 20px; gap: 12px;
+}
+#questionOverlay.active { display: flex; }
+.qlabel { font-size: 9px; letter-spacing: 4px; color: #aaa; text-transform: uppercase; }
+.qlives { display: flex; gap: 10px; }
+.qlife { font-size: 18px; color: #000; }
+.qlife.lost { color: #ddd; }
+.qcard { border: 2px solid #000; padding: 22px; width: 100%; max-width: 460px; }
+.qtype { font-size: 8px; letter-spacing: 3px; color: #aaa; text-transform: uppercase; margin-bottom: 8px; }
+.qtext { font-size: clamp(13px, 3.8vw, 18px); font-weight: 700; line-height: 1.4; margin-bottom: 14px; }
+.qverb {
+  font-size: clamp(15px, 4.5vw, 24px); font-weight: 900;
+  text-align: center; border: 1px solid #000; padding: 10px;
+  margin-bottom: 14px; letter-spacing: 1px;
+}
+.choices { display: flex; flex-direction: column; gap: 7px; }
+.cbtn {
+  background: #fff; border: 1px solid #000; color: #000;
+  font-family: 'Courier New', monospace;
+  font-size: clamp(11px, 3.2vw, 14px);
+  padding: 12px 14px; text-align: left; cursor: pointer;
+  display: flex; align-items: center; gap: 10px;
+  box-shadow: 2px 2px 0 #ccc;
+}
+.cbtn:active:not(:disabled) { transform: translate(1px,1px); box-shadow: none; }
+.cbtn.correct { background: #000; color: #fff; box-shadow: none; }
+.cbtn.wrong { background: #eee; color: #aaa; text-decoration: line-through; box-shadow: none; }
+.cbtn:disabled { cursor: default; }
+.ckey { font-size: 9px; color: #aaa; min-width: 14px; }
+.qinput {
+  width: 100%; border: 1px solid #000;
+  font-family: 'Courier New', monospace;
+  font-size: clamp(13px, 3.5vw, 16px);
+  padding: 12px; outline: none; margin-bottom: 8px;
+}
+.qinput:focus { border-width: 2px; }
+.qsubmit {
+  background: #000; color: #fff; border: none;
+  font-family: 'Courier New', monospace;
+  font-size: 12px; letter-spacing: 2px;
+  padding: 12px; cursor: pointer; width: 100%;
+}
+.qfb { font-size: clamp(11px,3vw,13px); min-height:20px; text-align:center; font-weight:700; letter-spacing:1px; }
+.qfb.ok::before { content:'✓  '; }
+.qfb.fail::before { content:'✗  '; }
+.qcont {
+  background: #000; color: #fff; border: none;
+  font-family: 'Courier New', monospace;
+  font-size: 11px; letter-spacing: 3px;
+  padding: 12px 28px; cursor: pointer; display: none;
+  box-shadow: 2px 2px 0 #aaa;
+}
+.qcont.show { display: block; }
+.qcont:active { transform: translate(1px,1px); box-shadow: none; }
+
+/* GAME OVER */
+#gameOverScreen { gap: 14px; padding: 24px; }
+.go-title { font-size: clamp(28px, 8vw, 48px); font-weight: 900; letter-spacing: 4px; }
+.go-stats { font-size: clamp(11px, 2.8vw, 14px); line-height: 2.2; text-align: center; color: #555; }
+.go-btns { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 300px; margin-top: 8px; }
+</style>
+</head>
+<body>
+
+<!-- TITLE -->
+<div class="screen active" id="titleScreen">
+  <canvas id="titleCanvas"></canvas>
+  <div class="title-content">
+    <div class="title-word">VERBSPACE</div>
+    <div class="title-sub">it's getting tense</div>
+    <button class="pxbtn" id="startBtn">[ START ]</button>
+  </div>
+</div>
+
+<!-- LESSON -->
+<div class="screen" id="lessonScreen" style="position:fixed;inset:0;background:#fff;z-index:10;">
+  <div style="position:absolute;top:0;left:0;right:0;bottom:64px;padding:16px 16px 12px;display:flex;flex-direction:column;align-items:center;gap:10px;">
+    <div class="ls-title" id="lsTitle"></div>
+    <div class="ls-rule" id="lsRule"></div>
+    <table class="ls-table" id="lsTable"></table>
+  </div>
+  <div style="position:absolute;bottom:0;left:0;right:0;height:64px;background:#fff;border-top:2px solid #000;display:flex;align-items:center;justify-content:center;">
+    <button class="pxbtn" id="lessonPlayBtn">GOT IT →</button>
+  </div>
+</div>
+
+<!-- GAME -->
+<div class="screen" id="gameScreen">
+  <canvas id="gameCanvas"></canvas>
+</div>
+
+<!-- TITLE CARD — shown before question -->
+<div id="titleCard" style="display:none;position:fixed;inset:0;background:#fff;z-index:60;">
+  <div id="tcScroll" style="position:absolute;top:0;left:0;right:0;bottom:64px;padding:14px 16px;overflow-y:auto;">
+    <div style="font-size:8px;letter-spacing:4px;color:#aaa;text-transform:uppercase;text-align:center;margin-bottom:10px;" id="tcLabel"></div>
+    <div style="border:2px solid #000;padding:12px 14px;">
+      <div style="font-size:8px;letter-spacing:3px;color:#aaa;text-transform:uppercase;margin-bottom:6px;" id="tcType"></div>
+      <div style="font-size:clamp(13px,4vw,18px);font-weight:900;letter-spacing:2px;margin-bottom:8px;font-family:'Courier New',monospace;" id="tcName"></div>
+      <div style="font-size:clamp(9px,2.2vw,11px);line-height:1.5;color:#333;margin-bottom:10px;font-family:'Courier New',monospace;" id="tcRule"></div>
+      <table id="tcTable" style="width:100%;border-collapse:collapse;font-family:'Courier New',monospace;font-size:clamp(8px,2vw,10px);"></table>
+    </div>
+  </div>
+  <div style="position:absolute;bottom:0;left:0;right:0;height:64px;background:#fff;border-top:2px solid #000;display:flex;align-items:center;justify-content:center;">
+    <button class="pxbtn" id="gotItBtn">GOT IT →</button>
+  </div>
+</div>
+
+<!-- QUESTION -->
+<div id="questionOverlay">
+  <div class="qlabel" id="qlabel">ship destroyed</div>
+  <div class="qlives" id="qlives"></div>
+  <div class="qcard">
+    <div class="qtype" id="qtype"></div>
+    <div class="qtext" id="qtext"></div>
+    <div class="qverb" id="qverb" style="display:none"></div>
+    <div id="qbody"></div>
+  </div>
+  <div class="qfb" id="qfb"></div>
+  <button class="qcont" id="qcont" onclick="continueAfterQ()">CONTINUE →</button>
+</div>
+
+<!-- GAME OVER -->
+<div class="screen" id="gameOverScreen">
+  <div class="go-title">GAME OVER</div>
+  <div class="go-stats" id="goStats"></div>
+  <div class="go-btns">
+    <button class="pxbtn" onclick="replayLevel()">PLAY AGAIN</button>
+    <button class="pxbtn outline" onclick="goTitle()">TITLE</button>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════
+//  VERB DATA
+// ══════════════════════════════════════
+const LEVELS = [
+
+// ─── LEVEL 0: FREE FLIGHT ───
+{
+  id:0, name:"FREE FLIGHT",
+  rule:"No verbs yet.\nLearn to fly. Survive.\nSlide your ship left and right.\nGrab the pink sphere for hyperspeed.",
+  examples:[], verbs:[], questionTypes:[], knownCats:[], noVerbs:true,
+},
+
+// ─── SHARED VERB POOLS ───
+// (defined inline per level, using cat tags for pool filtering)
+
+// ─── LEVEL 1: REGULAR VERBS ───
+{
+  id:1, name:"REGULAR VERBS",
+  rule:"Add -ED or -D to form the past simple and past participle.\nBoth forms are always the same.",
+  examples:[['like','liked','liked'],['play','played','played'],['walk','walked','walked'],['love','loved','loved']],
+  verbs:[
+    {p:'like',ps:'liked',pp:'liked',cat:'Regular'},
+    {p:'play',ps:'played',pp:'played',cat:'Regular'},
+    {p:'walk',ps:'walked',pp:'walked',cat:'Regular'},
+    {p:'love',ps:'loved',pp:'loved',cat:'Regular'},
+    {p:'talk',ps:'talked',pp:'talked',cat:'Regular'},
+    {p:'work',ps:'worked',pp:'worked',cat:'Regular'},
+    {p:'watch',ps:'watched',pp:'watched',cat:'Regular'},
+    {p:'open',ps:'opened',pp:'opened',cat:'Regular'},
+    {p:'close',ps:'closed',pp:'closed',cat:'Regular'},
+    {p:'start',ps:'started',pp:'started',cat:'Regular'},
+    {p:'stop',ps:'stopped',pp:'stopped',cat:'Regular'},
+    {p:'help',ps:'helped',pp:'helped',cat:'Regular'},
+    {p:'move',ps:'moved',pp:'moved',cat:'Regular'},
+    {p:'live',ps:'lived',pp:'lived',cat:'Regular'},
+    {p:'look',ps:'looked',pp:'looked',cat:'Regular'},
+    {p:'turn',ps:'turned',pp:'turned',cat:'Regular'},
+    {p:'use',ps:'used',pp:'used',cat:'Regular'},
+    {p:'ask',ps:'asked',pp:'asked',cat:'Regular'},
+    {p:'need',ps:'needed',pp:'needed',cat:'Regular'},
+    {p:'want',ps:'wanted',pp:'wanted',cat:'Regular'},
+    {p:'call',ps:'called',pp:'called',cat:'Regular'},
+    {p:'wait',ps:'waited',pp:'waited',cat:'Regular'},
+    {p:'change',ps:'changed',pp:'changed',cat:'Regular'},
+    {p:'follow',ps:'followed',pp:'followed',cat:'Regular'},
+    {p:'try',ps:'tried',pp:'tried',cat:'Regular'},
+    {p:'add',ps:'added',pp:'added',cat:'Regular'},
+    {p:'listen',ps:'listened',pp:'listened',cat:'Regular'},
+    {p:'remember',ps:'remembered',pp:'remembered',cat:'Regular'},
+    {p:'believe',ps:'believed',pp:'believed',cat:'Regular'},
+    {p:'agree',ps:'agreed',pp:'agreed',cat:'Regular'},
+    {p:'decide',ps:'decided',pp:'decided',cat:'Regular'},
+    {p:'enjoy',ps:'enjoyed',pp:'enjoyed',cat:'Regular'},
+    {p:'visit',ps:'visited',pp:'visited',cat:'Regular'},
+    {p:'travel',ps:'traveled',pp:'traveled',cat:'Regular'},
+    {p:'clean',ps:'cleaned',pp:'cleaned',cat:'Regular'},
+    {p:'check',ps:'checked',pp:'checked',cat:'Regular'},
+    {p:'push',ps:'pushed',pp:'pushed',cat:'Regular'},
+    {p:'pull',ps:'pulled',pp:'pulled',cat:'Regular'},
+    {p:'jump',ps:'jumped',pp:'jumped',cat:'Regular'},
+    {p:'climb',ps:'climbed',pp:'climbed',cat:'Regular'},
+    {p:'finish',ps:'finished',pp:'finished',cat:'Regular'},
+    {p:'fix',ps:'fixed',pp:'fixed',cat:'Regular'},
+    {p:'save',ps:'saved',pp:'saved',cat:'Regular'},
+    {p:'drop',ps:'dropped',pp:'dropped',cat:'Regular'},
+    {p:'pick',ps:'picked',pp:'picked',cat:'Regular'},
+    {p:'miss',ps:'missed',pp:'missed',cat:'Regular'},
+    {p:'laugh',ps:'laughed',pp:'laughed',cat:'Regular'},
+    {p:'smile',ps:'smiled',pp:'smiled',cat:'Regular'},
+    {p:'dance',ps:'danced',pp:'danced',cat:'Regular'},
+    {p:'learn',ps:'learned',pp:'learned',cat:'Regular'},
+  ],
+  questionTypes:['yesno','choice','write','wrongright'], knownCats:['Regular'],
+},
+
+// ─── LEVEL 2: REGULAR AGAIN ───
+{
+  id:2, name:"REGULAR VERBS — AGAIN",
+  rule:"Add -ED or -D to form the past simple and past participle.\nBoth forms are always the same.",
+  examples:[['explain','explained','explained'],['create','created','created'],['develop','developed','developed'],['discuss','discussed','discussed']],
+  verbs:[
+    {p:'explain',ps:'explained',pp:'explained',cat:'Regular'},
+    {p:'create',ps:'created',pp:'created',cat:'Regular'},
+    {p:'develop',ps:'developed',pp:'developed',cat:'Regular'},
+    {p:'discuss',ps:'discussed',pp:'discussed',cat:'Regular'},
+    {p:'describe',ps:'described',pp:'described',cat:'Regular'},
+    {p:'compare',ps:'compared',pp:'compared',cat:'Regular'},
+    {p:'complete',ps:'completed',pp:'completed',cat:'Regular'},
+    {p:'continue',ps:'continued',pp:'continued',cat:'Regular'},
+    {p:'consider',ps:'considered',pp:'considered',cat:'Regular'},
+    {p:'include',ps:'included',pp:'included',cat:'Regular'},
+    {p:'increase',ps:'increased',pp:'increased',cat:'Regular'},
+    {p:'improve',ps:'improved',pp:'improved',cat:'Regular'},
+    {p:'introduce',ps:'introduced',pp:'introduced',cat:'Regular'},
+    {p:'produce',ps:'produced',pp:'produced',cat:'Regular'},
+    {p:'reduce',ps:'reduced',pp:'reduced',cat:'Regular'},
+    {p:'allow',ps:'allowed',pp:'allowed',cat:'Regular'},
+    {p:'appear',ps:'appeared',pp:'appeared',cat:'Regular'},
+    {p:'remain',ps:'remained',pp:'remained',cat:'Regular'},
+    {p:'return',ps:'returned',pp:'returned',cat:'Regular'},
+    {p:'plan',ps:'planned',pp:'planned',cat:'Regular'},
+    {p:'expect',ps:'expected',pp:'expected',cat:'Regular'},
+    {p:'offer',ps:'offered',pp:'offered',cat:'Regular'},
+    {p:'cover',ps:'covered',pp:'covered',cat:'Regular'},
+    {p:'support',ps:'supported',pp:'supported',cat:'Regular'},
+    {p:'connect',ps:'connected',pp:'connected',cat:'Regular'},
+    {p:'collect',ps:'collected',pp:'collected',cat:'Regular'},
+    {p:'contain',ps:'contained',pp:'contained',cat:'Regular'},
+    {p:'control',ps:'controlled',pp:'controlled',cat:'Regular'},
+    {p:'count',ps:'counted',pp:'counted',cat:'Regular'},
+    {p:'deliver',ps:'delivered',pp:'delivered',cat:'Regular'},
+    {p:'depend',ps:'depended',pp:'depended',cat:'Regular'},
+    {p:'deserve',ps:'deserved',pp:'deserved',cat:'Regular'},
+    {p:'divide',ps:'divided',pp:'divided',cat:'Regular'},
+    {p:'earn',ps:'earned',pp:'earned',cat:'Regular'},
+    {p:'encourage',ps:'encouraged',pp:'encouraged',cat:'Regular'},
+    {p:'enter',ps:'entered',pp:'entered',cat:'Regular'},
+    {p:'exist',ps:'existed',pp:'existed',cat:'Regular'},
+    {p:'fail',ps:'failed',pp:'failed',cat:'Regular'},
+    {p:'form',ps:'formed',pp:'formed',cat:'Regular'},
+    {p:'grab',ps:'grabbed',pp:'grabbed',cat:'Regular'},
+    {p:'handle',ps:'handled',pp:'handled',cat:'Regular'},
+    {p:'identify',ps:'identified',pp:'identified',cat:'Regular'},
+    {p:'imagine',ps:'imagined',pp:'imagined',cat:'Regular'},
+    {p:'join',ps:'joined',pp:'joined',cat:'Regular'},
+    {p:'launch',ps:'launched',pp:'launched',cat:'Regular'},
+    {p:'manage',ps:'managed',pp:'managed',cat:'Regular'},
+    {p:'measure',ps:'measured',pp:'measured',cat:'Regular'},
+    {p:'notice',ps:'noticed',pp:'noticed',cat:'Regular'},
+    {p:'prepare',ps:'prepared',pp:'prepared',cat:'Regular'},
+    {p:'prevent',ps:'prevented',pp:'prevented',cat:'Regular'},
+    {p:'protect',ps:'protected',pp:'protected',cat:'Regular'},
+    {p:'realize',ps:'realized',pp:'realized',cat:'Regular'},
+    {p:'receive',ps:'received',pp:'received',cat:'Regular'},
+    {p:'record',ps:'recorded',pp:'recorded',cat:'Regular'},
+    {p:'replace',ps:'replaced',pp:'replaced',cat:'Regular'},
+    {p:'report',ps:'reported',pp:'reported',cat:'Regular'},
+    {p:'represent',ps:'represented',pp:'represented',cat:'Regular'},
+    {p:'respond',ps:'responded',pp:'responded',cat:'Regular'},
+    {p:'select',ps:'selected',pp:'selected',cat:'Regular'},
+    {p:'serve',ps:'served',pp:'served',cat:'Regular'},
+    {p:'share',ps:'shared',pp:'shared',cat:'Regular'},
+    {p:'solve',ps:'solved',pp:'solved',cat:'Regular'},
+    {p:'suggest',ps:'suggested',pp:'suggested',cat:'Regular'},
+    {p:'survive',ps:'survived',pp:'survived',cat:'Regular'},
+    {p:'train',ps:'trained',pp:'trained',cat:'Regular'},
+    {p:'update',ps:'updated',pp:'updated',cat:'Regular'},
+    {p:'warn',ps:'warned',pp:'warned',cat:'Regular'},
+    {p:'worry',ps:'worried',pp:'worried',cat:'Regular'},
+    {p:'wonder',ps:'wondered',pp:'wondered',cat:'Regular'},
+  ],
+  questionTypes:['yesno','choice','write','wrongright'], knownCats:['Regular'],
+},
+
+// ─── LEVEL 3: SEMI-REGULAR ───
+{
+  id:3, name:"SEMI-REGULAR VERBS",
+  rule:"The vowel shifts in the past tense.\nThe participle adds -N or -EN at the end.\nThese come from old Germanic strong verbs.",
+  examples:[['forget','forgot','forgotten'],['freeze','froze','frozen'],['grow','grew','grown'],['know','knew','known']],
+  verbs:[
+    {p:'begin',ps:'began',pp:'begun',cat:'Semi-Regular'},
+    {p:'drink',ps:'drank',pp:'drunk',cat:'Semi-Regular'},
+    {p:'ring',ps:'rang',pp:'rung',cat:'Semi-Regular'},
+    {p:'sing',ps:'sang',pp:'sung',cat:'Semi-Regular'},
+    {p:'sink',ps:'sank',pp:'sunk',cat:'Semi-Regular'},
+    {p:'swim',ps:'swam',pp:'swum',cat:'Semi-Regular'},
+    {p:'shrink',ps:'shrank',pp:'shrunk',cat:'Semi-Regular'},
+    {p:'spin',ps:'spun',pp:'spun',cat:'Semi-Regular'},
+    {p:'win',ps:'won',pp:'won',cat:'Semi-Regular'},
+    {p:'dig',ps:'dug',pp:'dug',cat:'Semi-Regular'},
+    {p:'hang',ps:'hung',pp:'hung',cat:'Semi-Regular'},
+    {p:'stick',ps:'stuck',pp:'stuck',cat:'Semi-Regular'},
+    {p:'strike',ps:'struck',pp:'struck',cat:'Semi-Regular'},
+    {p:'cling',ps:'clung',pp:'clung',cat:'Semi-Regular'},
+    {p:'fling',ps:'flung',pp:'flung',cat:'Semi-Regular'},
+    {p:'swing',ps:'swung',pp:'swung',cat:'Semi-Regular'},
+    {p:'write',ps:'wrote',pp:'written',cat:'Semi-Regular'},
+    {p:'ride',ps:'rode',pp:'ridden',cat:'Semi-Regular'},
+    {p:'rise',ps:'rose',pp:'risen',cat:'Semi-Regular'},
+    {p:'drive',ps:'drove',pp:'driven',cat:'Semi-Regular'},
+    {p:'bite',ps:'bit',pp:'bitten',cat:'Semi-Regular'},
+    {p:'hide',ps:'hid',pp:'hidden',cat:'Semi-Regular'},
+    {p:'speak',ps:'spoke',pp:'spoken',cat:'Semi-Regular'},
+    {p:'break',ps:'broke',pp:'broken',cat:'Semi-Regular'},
+    {p:'choose',ps:'chose',pp:'chosen',cat:'Semi-Regular'},
+    {p:'steal',ps:'stole',pp:'stolen',cat:'Semi-Regular'},
+    {p:'wake',ps:'woke',pp:'woken',cat:'Semi-Regular'},
+    {p:'freeze',ps:'froze',pp:'frozen',cat:'Semi-Regular'},
+    {p:'fly',ps:'flew',pp:'flown',cat:'Semi-Regular'},
+    {p:'blow',ps:'blew',pp:'blown',cat:'Semi-Regular'},
+    {p:'draw',ps:'drew',pp:'drawn',cat:'Semi-Regular'},
+    {p:'throw',ps:'threw',pp:'thrown',cat:'Semi-Regular'},
+    {p:'grow',ps:'grew',pp:'grown',cat:'Semi-Regular'},
+    {p:'know',ps:'knew',pp:'known',cat:'Semi-Regular'},
+    {p:'wear',ps:'wore',pp:'worn',cat:'Semi-Regular'},
+    {p:'tear',ps:'tore',pp:'torn',cat:'Semi-Regular'},
+    {p:'see',ps:'saw',pp:'seen',cat:'Semi-Regular'},
+    {p:'fall',ps:'fell',pp:'fallen',cat:'Semi-Regular'},
+    {p:'eat',ps:'ate',pp:'eaten',cat:'Semi-Regular'},
+    {p:'give',ps:'gave',pp:'given',cat:'Semi-Regular'},
+    {p:'take',ps:'took',pp:'taken',cat:'Semi-Regular'},
+    {p:'shake',ps:'shook',pp:'shaken',cat:'Semi-Regular'},
+    {p:'get',ps:'got',pp:'gotten',cat:'Semi-Regular'},
+    {p:'forget',ps:'forgot',pp:'forgotten',cat:'Semi-Regular'},
+    {p:'run',ps:'ran',pp:'run',cat:'Semi-Regular'},
+    {p:'come',ps:'came',pp:'come',cat:'Semi-Regular'},
+    {p:'become',ps:'became',pp:'become',cat:'Semi-Regular'},
+  ],
+  questionTypes:['yesno','choice','write'], knownCats:['Semi-Regular'],
+},
+
+// ─── LEVEL 4: SEMI-REGULAR AGAIN ───
+{
+  id:4, name:"SEMI-REGULAR VERBS — AGAIN",
+  rule:"The vowel shifts in the past tense.\nThe participle adds -N or -EN at the end.\nThese come from old Germanic strong verbs.",
+  examples:[['speak','spoke','spoken'],['fly','flew','flown'],['give','gave','given'],['take','took','taken']],
+  verbs:[
+    {p:'begin',ps:'began',pp:'begun',cat:'Semi-Regular'},
+    {p:'drink',ps:'drank',pp:'drunk',cat:'Semi-Regular'},
+    {p:'sing',ps:'sang',pp:'sung',cat:'Semi-Regular'},
+    {p:'swim',ps:'swam',pp:'swum',cat:'Semi-Regular'},
+    {p:'ring',ps:'rang',pp:'rung',cat:'Semi-Regular'},
+    {p:'sink',ps:'sank',pp:'sunk',cat:'Semi-Regular'},
+    {p:'shrink',ps:'shrank',pp:'shrunk',cat:'Semi-Regular'},
+    {p:'win',ps:'won',pp:'won',cat:'Semi-Regular'},
+    {p:'dig',ps:'dug',pp:'dug',cat:'Semi-Regular'},
+    {p:'stick',ps:'stuck',pp:'stuck',cat:'Semi-Regular'},
+    {p:'strike',ps:'struck',pp:'struck',cat:'Semi-Regular'},
+    {p:'hang',ps:'hung',pp:'hung',cat:'Semi-Regular'},
+    {p:'swing',ps:'swung',pp:'swung',cat:'Semi-Regular'},
+    {p:'fling',ps:'flung',pp:'flung',cat:'Semi-Regular'},
+    {p:'write',ps:'wrote',pp:'written',cat:'Semi-Regular'},
+    {p:'ride',ps:'rode',pp:'ridden',cat:'Semi-Regular'},
+    {p:'drive',ps:'drove',pp:'driven',cat:'Semi-Regular'},
+    {p:'bite',ps:'bit',pp:'bitten',cat:'Semi-Regular'},
+    {p:'hide',ps:'hid',pp:'hidden',cat:'Semi-Regular'},
+    {p:'speak',ps:'spoke',pp:'spoken',cat:'Semi-Regular'},
+    {p:'break',ps:'broke',pp:'broken',cat:'Semi-Regular'},
+    {p:'choose',ps:'chose',pp:'chosen',cat:'Semi-Regular'},
+    {p:'steal',ps:'stole',pp:'stolen',cat:'Semi-Regular'},
+    {p:'wake',ps:'woke',pp:'woken',cat:'Semi-Regular'},
+    {p:'freeze',ps:'froze',pp:'frozen',cat:'Semi-Regular'},
+    {p:'fly',ps:'flew',pp:'flown',cat:'Semi-Regular'},
+    {p:'blow',ps:'blew',pp:'blown',cat:'Semi-Regular'},
+    {p:'draw',ps:'drew',pp:'drawn',cat:'Semi-Regular'},
+    {p:'throw',ps:'threw',pp:'thrown',cat:'Semi-Regular'},
+    {p:'grow',ps:'grew',pp:'grown',cat:'Semi-Regular'},
+    {p:'know',ps:'knew',pp:'known',cat:'Semi-Regular'},
+    {p:'wear',ps:'wore',pp:'worn',cat:'Semi-Regular'},
+    {p:'tear',ps:'tore',pp:'torn',cat:'Semi-Regular'},
+    {p:'see',ps:'saw',pp:'seen',cat:'Semi-Regular'},
+    {p:'fall',ps:'fell',pp:'fallen',cat:'Semi-Regular'},
+    {p:'eat',ps:'ate',pp:'eaten',cat:'Semi-Regular'},
+    {p:'give',ps:'gave',pp:'given',cat:'Semi-Regular'},
+    {p:'take',ps:'took',pp:'taken',cat:'Semi-Regular'},
+    {p:'shake',ps:'shook',pp:'shaken',cat:'Semi-Regular'},
+    {p:'get',ps:'got',pp:'gotten',cat:'Semi-Regular'},
+    {p:'forget',ps:'forgot',pp:'forgotten',cat:'Semi-Regular'},
+    {p:'run',ps:'ran',pp:'run',cat:'Semi-Regular'},
+    {p:'come',ps:'came',pp:'come',cat:'Semi-Regular'},
+    {p:'become',ps:'became',pp:'become',cat:'Semi-Regular'},
+    {p:'rise',ps:'rose',pp:'risen',cat:'Semi-Regular'},
+    {p:'slide',ps:'slid',pp:'slid',cat:'Semi-Regular'},
+  ],
+  questionTypes:['yesno','choice','write','wrongright'], knownCats:['Semi-Regular'],
+},
+
+// ─── LEVEL 5: MIX REGULAR + SEMI-REGULAR ───
+{
+  id:5, name:"REGULAR + SEMI-REGULAR MIX",
+  rule:"Regular verbs add -ED or -D.\nSemi-regular verbs shift their vowel and add -N or -EN.\nCan you tell them apart?",
+  examples:[['play','played','played'],['speak','spoke','spoken'],['work','worked','worked'],['grow','grew','grown']],
+  verbs:[
+    {p:'like',ps:'liked',pp:'liked',cat:'Regular'},
+    {p:'work',ps:'worked',pp:'worked',cat:'Regular'},
+    {p:'play',ps:'played',pp:'played',cat:'Regular'},
+    {p:'talk',ps:'talked',pp:'talked',cat:'Regular'},
+    {p:'start',ps:'started',pp:'started',cat:'Regular'},
+    {p:'stop',ps:'stopped',pp:'stopped',cat:'Regular'},
+    {p:'change',ps:'changed',pp:'changed',cat:'Regular'},
+    {p:'learn',ps:'learned',pp:'learned',cat:'Regular'},
+    {p:'finish',ps:'finished',pp:'finished',cat:'Regular'},
+    {p:'help',ps:'helped',pp:'helped',cat:'Regular'},
+    {p:'try',ps:'tried',pp:'tried',cat:'Regular'},
+    {p:'use',ps:'used',pp:'used',cat:'Regular'},
+    {p:'enjoy',ps:'enjoyed',pp:'enjoyed',cat:'Regular'},
+    {p:'decide',ps:'decided',pp:'decided',cat:'Regular'},
+    {p:'explain',ps:'explained',pp:'explained',cat:'Regular'},
+    {p:'speak',ps:'spoke',pp:'spoken',cat:'Semi-Regular'},
+    {p:'write',ps:'wrote',pp:'written',cat:'Semi-Regular'},
+    {p:'grow',ps:'grew',pp:'grown',cat:'Semi-Regular'},
+    {p:'know',ps:'knew',pp:'known',cat:'Semi-Regular'},
+    {p:'drink',ps:'drank',pp:'drunk',cat:'Semi-Regular'},
+    {p:'see',ps:'saw',pp:'seen',cat:'Semi-Regular'},
+    {p:'get',ps:'got',pp:'gotten',cat:'Semi-Regular'},
+    {p:'give',ps:'gave',pp:'given',cat:'Semi-Regular'},
+    {p:'take',ps:'took',pp:'taken',cat:'Semi-Regular'},
+    {p:'run',ps:'ran',pp:'run',cat:'Semi-Regular'},
+    {p:'come',ps:'came',pp:'come',cat:'Semi-Regular'},
+    {p:'fall',ps:'fell',pp:'fallen',cat:'Semi-Regular'},
+    {p:'break',ps:'broke',pp:'broken',cat:'Semi-Regular'},
+    {p:'forget',ps:'forgot',pp:'forgotten',cat:'Semi-Regular'},
+    {p:'throw',ps:'threw',pp:'thrown',cat:'Semi-Regular'},
+  ],
+  questionTypes:['yesno','choice','write','wrongright'], knownCats:['Regular','Semi-Regular'],
+},
+
+// ─── LEVEL 6: -OUGHT ───
+{
+  id:6, name:"-OUGHT VERBS",
+  rule:"The vowel was crushed centuries ago by sound pressure.\nThe -GHT is the ghost of a sound that no longer exists.\nPast simple and past participle are always identical.",
+  examples:[['fight','fought','fought'],['think','thought','thought'],['buy','bought','bought'],['catch','caught','caught']],
+  verbs:[
+    {p:'fight',ps:'fought',pp:'fought',cat:'-ought'},
+    {p:'think',ps:'thought',pp:'thought',cat:'-ought'},
+    {p:'buy',ps:'bought',pp:'bought',cat:'-ought'},
+    {p:'catch',ps:'caught',pp:'caught',cat:'-ought'},
+    {p:'teach',ps:'taught',pp:'taught',cat:'-ought'},
+    {p:'bring',ps:'brought',pp:'brought',cat:'-ought'},
+    {p:'seek',ps:'sought',pp:'sought',cat:'-ought'},
+    {p:'shoot',ps:'shot',pp:'shot',cat:'-ought'},
+    {p:'burn',ps:'burnt',pp:'burnt',cat:'-ought'},
+    {p:'build',ps:'built',pp:'built',cat:'-ought'},
+    {p:'lose',ps:'lost',pp:'lost',cat:'-ought'},
+    {p:'leave',ps:'left',pp:'left',cat:'-ought'},
+    {p:'feel',ps:'felt',pp:'felt',cat:'-ought'},
+    {p:'keep',ps:'kept',pp:'kept',cat:'-ought'},
+    {p:'sleep',ps:'slept',pp:'slept',cat:'-ought'},
+    {p:'deal',ps:'dealt',pp:'dealt',cat:'-ought'},
+    {p:'mean',ps:'meant',pp:'meant',cat:'-ought'},
+  ],
+  questionTypes:['yesno','choice','write'], knownCats:['-ought'],
+},
+
+// ─── LEVEL 7: -OUGHT AGAIN ───
+{
+  id:7, name:"-OUGHT VERBS — AGAIN",
+  rule:"The vowel was crushed centuries ago by sound pressure.\nThe -GHT is the ghost of a sound that no longer exists.\nPast simple and past participle are always identical.",
+  examples:[['teach','taught','taught'],['bring','brought','brought'],['shoot','shot','shot'],['lose','lost','lost']],
+  verbs:[
+    {p:'fight',ps:'fought',pp:'fought',cat:'-ought'},
+    {p:'think',ps:'thought',pp:'thought',cat:'-ought'},
+    {p:'buy',ps:'bought',pp:'bought',cat:'-ought'},
+    {p:'catch',ps:'caught',pp:'caught',cat:'-ought'},
+    {p:'teach',ps:'taught',pp:'taught',cat:'-ought'},
+    {p:'bring',ps:'brought',pp:'brought',cat:'-ought'},
+    {p:'seek',ps:'sought',pp:'sought',cat:'-ought'},
+    {p:'shoot',ps:'shot',pp:'shot',cat:'-ought'},
+    {p:'burn',ps:'burnt',pp:'burnt',cat:'-ought'},
+    {p:'build',ps:'built',pp:'built',cat:'-ought'},
+    {p:'lose',ps:'lost',pp:'lost',cat:'-ought'},
+    {p:'leave',ps:'left',pp:'left',cat:'-ought'},
+    {p:'feel',ps:'felt',pp:'felt',cat:'-ought'},
+    {p:'keep',ps:'kept',pp:'kept',cat:'-ought'},
+    {p:'sleep',ps:'slept',pp:'slept',cat:'-ought'},
+    {p:'deal',ps:'dealt',pp:'dealt',cat:'-ought'},
+    {p:'mean',ps:'meant',pp:'meant',cat:'-ought'},
+  ],
+  questionTypes:['yesno','choice','write','wrongright'], knownCats:['-ought'],
+},
+
+// ─── LEVEL 8: MIX REGULAR + SEMI-REGULAR + -OUGHT ───
+{
+  id:8, name:"REGULAR + SEMI-REGULAR + -OUGHT",
+  rule:"Three types together now.\nRegular: add -ED.\nSemi-regular: vowel shifts, adds -N.\n-Ought: vowel crushed, ends in -GHT.",
+  examples:[['walk','walked','walked'],['grow','grew','grown'],['think','thought','thought']],
+  verbs:[
+    {p:'work',ps:'worked',pp:'worked',cat:'Regular'},
+    {p:'play',ps:'played',pp:'played',cat:'Regular'},
+    {p:'start',ps:'started',pp:'started',cat:'Regular'},
+    {p:'help',ps:'helped',pp:'helped',cat:'Regular'},
+    {p:'change',ps:'changed',pp:'changed',cat:'Regular'},
+    {p:'finish',ps:'finished',pp:'finished',cat:'Regular'},
+    {p:'learn',ps:'learned',pp:'learned',cat:'Regular'},
+    {p:'enjoy',ps:'enjoyed',pp:'enjoyed',cat:'Regular'},
+    {p:'decide',ps:'decided',pp:'decided',cat:'Regular'},
+    {p:'try',ps:'tried',pp:'tried',cat:'Regular'},
+    {p:'speak',ps:'spoke',pp:'spoken',cat:'Semi-Regular'},
+    {p:'write',ps:'wrote',pp:'written',cat:'Semi-Regular'},
+    {p:'grow',ps:'grew',pp:'grown',cat:'Semi-Regular'},
+    {p:'see',ps:'saw',pp:'seen',cat:'Semi-Regular'},
+    {p:'get',ps:'got',pp:'gotten',cat:'Semi-Regular'},
+    {p:'give',ps:'gave',pp:'given',cat:'Semi-Regular'},
+    {p:'run',ps:'ran',pp:'run',cat:'Semi-Regular'},
+    {p:'come',ps:'came',pp:'come',cat:'Semi-Regular'},
+    {p:'break',ps:'broke',pp:'broken',cat:'Semi-Regular'},
+    {p:'forget',ps:'forgot',pp:'forgotten',cat:'Semi-Regular'},
+    {p:'think',ps:'thought',pp:'thought',cat:'-ought'},
+    {p:'buy',ps:'bought',pp:'bought',cat:'-ought'},
+    {p:'catch',ps:'caught',pp:'caught',cat:'-ought'},
+    {p:'teach',ps:'taught',pp:'taught',cat:'-ought'},
+    {p:'bring',ps:'brought',pp:'brought',cat:'-ought'},
+    {p:'fight',ps:'fought',pp:'fought',cat:'-ought'},
+    {p:'feel',ps:'felt',pp:'felt',cat:'-ought'},
+    {p:'keep',ps:'kept',pp:'kept',cat:'-ought'},
+    {p:'build',ps:'built',pp:'built',cat:'-ought'},
+    {p:'lose',ps:'lost',pp:'lost',cat:'-ought'},
+  ],
+  questionTypes:['yesno','choice','write','wrongright'], knownCats:['Regular','Semi-Regular','-ought'],
+},
+
+// ─── LEVEL 9: WANNA-BE REGULAR ───
+{
+  id:9, name:"WANNA-BE REGULARS",
+  rule:"These verbs tried to follow the rules — almost made it.\nSome trimmed -ED to -T.\nSome shifted the vowel slightly.\nread-read-read: spelling stays, pronunciation shifts.\nshow-showed-shown: past is regular, participle sneaks in a -N.",
+  examples:[['make','made','made'],['show','showed','shown'],['read','read','read'],['find','found','found'],['say','said','said']],
+  verbs:[
+    {p:'make',ps:'made',pp:'made',cat:'Wanna-Be'},
+    {p:'show',ps:'showed',pp:'shown',cat:'Wanna-Be'},
+    {p:'say',ps:'said',pp:'said',cat:'Wanna-Be'},
+    {p:'have',ps:'had',pp:'had',cat:'Wanna-Be'},
+    {p:'read',ps:'read',pp:'read',cat:'Wanna-Be'},
+    {p:'find',ps:'found',pp:'found',cat:'Wanna-Be'},
+    {p:'hear',ps:'heard',pp:'heard',cat:'Wanna-Be'},
+    {p:'hold',ps:'held',pp:'held',cat:'Wanna-Be'},
+    {p:'tell',ps:'told',pp:'told',cat:'Wanna-Be'},
+    {p:'sell',ps:'sold',pp:'sold',cat:'Wanna-Be'},
+    {p:'pay',ps:'paid',pp:'paid',cat:'Wanna-Be'},
+    {p:'lay',ps:'laid',pp:'laid',cat:'Wanna-Be'},
+    {p:'lead',ps:'led',pp:'led',cat:'Wanna-Be'},
+    {p:'feed',ps:'fed',pp:'fed',cat:'Wanna-Be'},
+    {p:'meet',ps:'met',pp:'met',cat:'Wanna-Be'},
+    {p:'feel',ps:'felt',pp:'felt',cat:'Wanna-Be'},
+    {p:'keep',ps:'kept',pp:'kept',cat:'Wanna-Be'},
+    {p:'sleep',ps:'slept',pp:'slept',cat:'Wanna-Be'},
+    {p:'leave',ps:'left',pp:'left',cat:'Wanna-Be'},
+    {p:'build',ps:'built',pp:'built',cat:'Wanna-Be'},
+    {p:'send',ps:'sent',pp:'sent',cat:'Wanna-Be'},
+    {p:'spend',ps:'spent',pp:'spent',cat:'Wanna-Be'},
+    {p:'lend',ps:'lent',pp:'lent',cat:'Wanna-Be'},
+    {p:'bend',ps:'bent',pp:'bent',cat:'Wanna-Be'},
+    {p:'stand',ps:'stood',pp:'stood',cat:'Wanna-Be'},
+    {p:'understand',ps:'understood',pp:'understood',cat:'Wanna-Be'},
+    {p:'bind',ps:'bound',pp:'bound',cat:'Wanna-Be'},
+    {p:'find',ps:'found',pp:'found',cat:'Wanna-Be'},
+    {p:'wind',ps:'wound',pp:'wound',cat:'Wanna-Be'},
+    {p:'deal',ps:'dealt',pp:'dealt',cat:'Wanna-Be'},
+    {p:'dream',ps:'dreamt',pp:'dreamt',cat:'Wanna-Be'},
+    {p:'mean',ps:'meant',pp:'meant',cat:'Wanna-Be'},
+    {p:'learn',ps:'learnt',pp:'learnt',cat:'Wanna-Be'},
+    {p:'burn',ps:'burnt',pp:'burnt',cat:'Wanna-Be'},
+  ],
+  questionTypes:['yesno','choice','write'], knownCats:['Wanna-Be'],
+},
+
+// ─── LEVEL 10: WANNA-BE AGAIN ───
+{
+  id:10, name:"WANNA-BE REGULARS — AGAIN",
+  rule:"These verbs tried to follow the rules — almost made it.\nSome trimmed -ED to -T.\nSome shifted the vowel slightly.\nshow-showed-shown: past is regular, participle adds -N.",
+  examples:[['hold','held','held'],['send','sent','sent'],['stand','stood','stood'],['dream','dreamt','dreamt']],
+  verbs:[
+    {p:'make',ps:'made',pp:'made',cat:'Wanna-Be'},
+    {p:'show',ps:'showed',pp:'shown',cat:'Wanna-Be'},
+    {p:'say',ps:'said',pp:'said',cat:'Wanna-Be'},
+    {p:'have',ps:'had',pp:'had',cat:'Wanna-Be'},
+    {p:'read',ps:'read',pp:'read',cat:'Wanna-Be'},
+    {p:'find',ps:'found',pp:'found',cat:'Wanna-Be'},
+    {p:'hear',ps:'heard',pp:'heard',cat:'Wanna-Be'},
+    {p:'hold',ps:'held',pp:'held',cat:'Wanna-Be'},
+    {p:'tell',ps:'told',pp:'told',cat:'Wanna-Be'},
+    {p:'sell',ps:'sold',pp:'sold',cat:'Wanna-Be'},
+    {p:'pay',ps:'paid',pp:'paid',cat:'Wanna-Be'},
+    {p:'lead',ps:'led',pp:'led',cat:'Wanna-Be'},
+    {p:'feed',ps:'fed',pp:'fed',cat:'Wanna-Be'},
+    {p:'meet',ps:'met',pp:'met',cat:'Wanna-Be'},
+    {p:'keep',ps:'kept',pp:'kept',cat:'Wanna-Be'},
+    {p:'sleep',ps:'slept',pp:'slept',cat:'Wanna-Be'},
+    {p:'leave',ps:'left',pp:'left',cat:'Wanna-Be'},
+    {p:'build',ps:'built',pp:'built',cat:'Wanna-Be'},
+    {p:'send',ps:'sent',pp:'sent',cat:'Wanna-Be'},
+    {p:'spend',ps:'spent',pp:'spent',cat:'Wanna-Be'},
+    {p:'lend',ps:'lent',pp:'lent',cat:'Wanna-Be'},
+    {p:'stand',ps:'stood',pp:'stood',cat:'Wanna-Be'},
+    {p:'understand',ps:'understood',pp:'understood',cat:'Wanna-Be'},
+    {p:'wind',ps:'wound',pp:'wound',cat:'Wanna-Be'},
+    {p:'deal',ps:'dealt',pp:'dealt',cat:'Wanna-Be'},
+    {p:'dream',ps:'dreamt',pp:'dreamt',cat:'Wanna-Be'},
+    {p:'mean',ps:'meant',pp:'meant',cat:'Wanna-Be'},
+    {p:'learn',ps:'learnt',pp:'learnt',cat:'Wanna-Be'},
+    {p:'burn',ps:'burnt',pp:'burnt',cat:'Wanna-Be'},
+    {p:'bend',ps:'bent',pp:'bent',cat:'Wanna-Be'},
+  ],
+  questionTypes:['yesno','choice','write','wrongright'], knownCats:['Wanna-Be'],
+},
+
+// ─── LEVEL 11: MIX -OUGHT + WANNA-BE ───
+{
+  id:11, name:"-OUGHT + WANNA-BE MIX",
+  rule:"-Ought: vowel crushed, ends in -GHT or similar.\nWanna-Be: trimmed -ED to -T or shifted vowel.\nBoth types freeze the same in past and participle.",
+  examples:[['fight','fought','fought'],['make','made','made'],['teach','taught','taught'],['leave','left','left']],
+  verbs:[
+    {p:'think',ps:'thought',pp:'thought',cat:'-ought'},
+    {p:'buy',ps:'bought',pp:'bought',cat:'-ought'},
+    {p:'catch',ps:'caught',pp:'caught',cat:'-ought'},
+    {p:'teach',ps:'taught',pp:'taught',cat:'-ought'},
+    {p:'bring',ps:'brought',pp:'brought',cat:'-ought'},
+    {p:'fight',ps:'fought',pp:'fought',cat:'-ought'},
+    {p:'shoot',ps:'shot',pp:'shot',cat:'-ought'},
+    {p:'seek',ps:'sought',pp:'sought',cat:'-ought'},
+    {p:'burn',ps:'burnt',pp:'burnt',cat:'-ought'},
+    {p:'lose',ps:'lost',pp:'lost',cat:'-ought'},
+    {p:'make',ps:'made',pp:'made',cat:'Wanna-Be'},
+    {p:'show',ps:'showed',pp:'shown',cat:'Wanna-Be'},
+    {p:'say',ps:'said',pp:'said',cat:'Wanna-Be'},
+    {p:'have',ps:'had',pp:'had',cat:'Wanna-Be'},
+    {p:'find',ps:'found',pp:'found',cat:'Wanna-Be'},
+    {p:'hold',ps:'held',pp:'held',cat:'Wanna-Be'},
+    {p:'tell',ps:'told',pp:'told',cat:'Wanna-Be'},
+    {p:'pay',ps:'paid',pp:'paid',cat:'Wanna-Be'},
+    {p:'lead',ps:'led',pp:'led',cat:'Wanna-Be'},
+    {p:'leave',ps:'left',pp:'left',cat:'Wanna-Be'},
+    {p:'send',ps:'sent',pp:'sent',cat:'Wanna-Be'},
+    {p:'build',ps:'built',pp:'built',cat:'Wanna-Be'},
+    {p:'keep',ps:'kept',pp:'kept',cat:'Wanna-Be'},
+    {p:'feel',ps:'felt',pp:'felt',cat:'Wanna-Be'},
+    {p:'stand',ps:'stood',pp:'stood',cat:'Wanna-Be'},
+    {p:'mean',ps:'meant',pp:'meant',cat:'Wanna-Be'},
+    {p:'deal',ps:'dealt',pp:'dealt',cat:'Wanna-Be'},
+    {p:'sleep',ps:'slept',pp:'slept',cat:'Wanna-Be'},
+    {p:'spend',ps:'spent',pp:'spent',cat:'Wanna-Be'},
+    {p:'read',ps:'read',pp:'read',cat:'Wanna-Be'},
+  ],
+  questionTypes:['yesno','choice','write','wrongright'], knownCats:['-ought','Wanna-Be'],
+},
+
+// ─── LEVEL 12: MIX REGULAR + SEMI-REGULAR ───
+{
+  id:12, name:"REGULAR + SEMI-REGULAR MIX",
+  rule:"Regular: add -ED or -D, both forms identical.\nSemi-regular: vowel shifts, participle adds -N or -EN.\nKeep them straight!",
+  examples:[['try','tried','tried'],['know','knew','known'],['visit','visited','visited'],['fall','fell','fallen']],
+  verbs:[
+    {p:'explain',ps:'explained',pp:'explained',cat:'Regular'},
+    {p:'create',ps:'created',pp:'created',cat:'Regular'},
+    {p:'develop',ps:'developed',pp:'developed',cat:'Regular'},
+    {p:'consider',ps:'considered',pp:'considered',cat:'Regular'},
+    {p:'include',ps:'included',pp:'included',cat:'Regular'},
+    {p:'improve',ps:'improved',pp:'improved',cat:'Regular'},
+    {p:'suggest',ps:'suggested',pp:'suggested',cat:'Regular'},
+    {p:'allow',ps:'allowed',pp:'allowed',cat:'Regular'},
+    {p:'remain',ps:'remained',pp:'remained',cat:'Regular'},
+    {p:'appear',ps:'appeared',pp:'appeared',cat:'Regular'},
+    {p:'prepare',ps:'prepared',pp:'prepared',cat:'Regular'},
+    {p:'protect',ps:'protected',pp:'protected',cat:'Regular'},
+    {p:'report',ps:'reported',pp:'reported',cat:'Regular'},
+    {p:'respond',ps:'responded',pp:'responded',cat:'Regular'},
+    {p:'collect',ps:'collected',pp:'collected',cat:'Regular'},
+    {p:'know',ps:'knew',pp:'known',cat:'Semi-Regular'},
+    {p:'fly',ps:'flew',pp:'flown',cat:'Semi-Regular'},
+    {p:'fall',ps:'fell',pp:'fallen',cat:'Semi-Regular'},
+    {p:'eat',ps:'ate',pp:'eaten',cat:'Semi-Regular'},
+    {p:'take',ps:'took',pp:'taken',cat:'Semi-Regular'},
+    {p:'wake',ps:'woke',pp:'woken',cat:'Semi-Regular'},
+    {p:'steal',ps:'stole',pp:'stolen',cat:'Semi-Regular'},
+    {p:'shake',ps:'shook',pp:'shaken',cat:'Semi-Regular'},
+    {p:'ride',ps:'rode',pp:'ridden',cat:'Semi-Regular'},
+    {p:'drive',ps:'drove',pp:'driven',cat:'Semi-Regular'},
+    {p:'bite',ps:'bit',pp:'bitten',cat:'Semi-Regular'},
+    {p:'rise',ps:'rose',pp:'risen',cat:'Semi-Regular'},
+    {p:'wear',ps:'wore',pp:'worn',cat:'Semi-Regular'},
+    {p:'draw',ps:'drew',pp:'drawn',cat:'Semi-Regular'},
+    {p:'blow',ps:'blew',pp:'blown',cat:'Semi-Regular'},
+  ],
+  questionTypes:['yesno','choice','write','wrongright'], knownCats:['Regular','Semi-Regular'],
+},
+
+// ─── LEVEL 13: MIX REG + SEMI + -OUGHT + WANNA-BE ───
+{
+  id:13, name:"REGULAR + SEMI + -OUGHT + WANNA-BE",
+  rule:"Four types in the mix.\nRegular: -ED. Semi: vowel + -N.\n-Ought: crushed vowel + -GHT.\nWanna-Be: close, but not quite regular.",
+  examples:[['work','worked','worked'],['speak','spoke','spoken'],['think','thought','thought'],['find','found','found']],
+  verbs:[
+    {p:'work',ps:'worked',pp:'worked',cat:'Regular'},
+    {p:'play',ps:'played',pp:'played',cat:'Regular'},
+    {p:'change',ps:'changed',pp:'changed',cat:'Regular'},
+    {p:'finish',ps:'finished',pp:'finished',cat:'Regular'},
+    {p:'help',ps:'helped',pp:'helped',cat:'Regular'},
+    {p:'enjoy',ps:'enjoyed',pp:'enjoyed',cat:'Regular'},
+    {p:'decide',ps:'decided',pp:'decided',cat:'Regular'},
+    {p:'learn',ps:'learned',pp:'learned',cat:'Regular'},
+    {p:'speak',ps:'spoke',pp:'spoken',cat:'Semi-Regular'},
+    {p:'write',ps:'wrote',pp:'written',cat:'Semi-Regular'},
+    {p:'see',ps:'saw',pp:'seen',cat:'Semi-Regular'},
+    {p:'give',ps:'gave',pp:'given',cat:'Semi-Regular'},
+    {p:'run',ps:'ran',pp:'run',cat:'Semi-Regular'},
+    {p:'come',ps:'came',pp:'come',cat:'Semi-Regular'},
+    {p:'grow',ps:'grew',pp:'grown',cat:'Semi-Regular'},
+    {p:'break',ps:'broke',pp:'broken',cat:'Semi-Regular'},
+    {p:'think',ps:'thought',pp:'thought',cat:'-ought'},
+    {p:'buy',ps:'bought',pp:'bought',cat:'-ought'},
+    {p:'bring',ps:'brought',pp:'brought',cat:'-ought'},
+    {p:'teach',ps:'taught',pp:'taught',cat:'-ought'},
+    {p:'catch',ps:'caught',pp:'caught',cat:'-ought'},
+    {p:'fight',ps:'fought',pp:'fought',cat:'-ought'},
+    {p:'lose',ps:'lost',pp:'lost',cat:'-ought'},
+    {p:'keep',ps:'kept',pp:'kept',cat:'-ought'},
+    {p:'make',ps:'made',pp:'made',cat:'Wanna-Be'},
+    {p:'say',ps:'said',pp:'said',cat:'Wanna-Be'},
+    {p:'find',ps:'found',pp:'found',cat:'Wanna-Be'},
+    {p:'tell',ps:'told',pp:'told',cat:'Wanna-Be'},
+    {p:'have',ps:'had',pp:'had',cat:'Wanna-Be'},
+    {p:'show',ps:'showed',pp:'shown',cat:'Wanna-Be'},
+    {p:'read',ps:'read',pp:'read',cat:'Wanna-Be'},
+    {p:'leave',ps:'left',pp:'left',cat:'Wanna-Be'},
+    {p:'stand',ps:'stood',pp:'stood',cat:'Wanna-Be'},
+    {p:'send',ps:'sent',pp:'sent',cat:'Wanna-Be'},
+    {p:'pay',ps:'paid',pp:'paid',cat:'Wanna-Be'},
+  ],
+  questionTypes:['yesno','choice','write','wrongright'], knownCats:['Regular','Semi-Regular','-ought','Wanna-Be'],
+},
+
+// ─── LEVEL 14: REPEATERS ───
+{
+  id:14, name:"REPEATERS",
+  rule:"These verbs never change at all.\nPresent, past simple, and past participle are identical.\nThey were strong verbs whose vowel happened not to shift.",
+  examples:[['hit','hit','hit'],['cut','cut','cut'],['put','put','put'],['let','let','let']],
+  verbs:[
+    {p:'hit',ps:'hit',pp:'hit',cat:'Repeater'},
+    {p:'cut',ps:'cut',pp:'cut',cat:'Repeater'},
+    {p:'put',ps:'put',pp:'put',cat:'Repeater'},
+    {p:'let',ps:'let',pp:'let',cat:'Repeater'},
+    {p:'set',ps:'set',pp:'set',cat:'Repeater'},
+    {p:'hurt',ps:'hurt',pp:'hurt',cat:'Repeater'},
+    {p:'cost',ps:'cost',pp:'cost',cat:'Repeater'},
+    {p:'spread',ps:'spread',pp:'spread',cat:'Repeater'},
+    {p:'split',ps:'split',pp:'split',cat:'Repeater'},
+    {p:'quit',ps:'quit',pp:'quit',cat:'Repeater'},
+    {p:'fit',ps:'fit',pp:'fit',cat:'Repeater'},
+    {p:'shut',ps:'shut',pp:'shut',cat:'Repeater'},
+    {p:'beat',ps:'beat',pp:'beat',cat:'Repeater'},
+  ],
+  questionTypes:['yesno','choice','write'], knownCats:['Repeater'],
+},
+
+// ─── LEVEL 15: REPEATERS AGAIN ───
+{
+  id:15, name:"REPEATERS — AGAIN",
+  rule:"These verbs never change at all.\nPresent, past simple, and past participle are identical.\nThey were strong verbs whose vowel happened not to shift.",
+  examples:[['set','set','set'],['hurt','hurt','hurt'],['cost','cost','cost'],['spread','spread','spread']],
+  verbs:[
+    {p:'hit',ps:'hit',pp:'hit',cat:'Repeater'},
+    {p:'cut',ps:'cut',pp:'cut',cat:'Repeater'},
+    {p:'put',ps:'put',pp:'put',cat:'Repeater'},
+    {p:'let',ps:'let',pp:'let',cat:'Repeater'},
+    {p:'set',ps:'set',pp:'set',cat:'Repeater'},
+    {p:'hurt',ps:'hurt',pp:'hurt',cat:'Repeater'},
+    {p:'cost',ps:'cost',pp:'cost',cat:'Repeater'},
+    {p:'spread',ps:'spread',pp:'spread',cat:'Repeater'},
+    {p:'split',ps:'split',pp:'split',cat:'Repeater'},
+    {p:'quit',ps:'quit',pp:'quit',cat:'Repeater'},
+    {p:'fit',ps:'fit',pp:'fit',cat:'Repeater'},
+    {p:'shut',ps:'shut',pp:'shut',cat:'Repeater'},
+    {p:'beat',ps:'beat',pp:'beat',cat:'Repeater'},
+  ],
+  questionTypes:['yesno','choice','write','wrongright'], knownCats:['Repeater'],
+},
+
+// ─── LEVEL 16: MIX ALL EXCEPT IRREGULARS ───
+{
+  id:16, name:"REPEATERS + ALL PREVIOUS",
+  rule:"All five types: Regular, Semi-Regular, -Ought, Wanna-Be, Repeater.\nEach one plays by slightly different rules.\nStay sharp.",
+  examples:[['work','worked','worked'],['speak','spoke','spoken'],['think','thought','thought'],['find','found','found'],['hit','hit','hit']],
+  verbs:[
+    {p:'work',ps:'worked',pp:'worked',cat:'Regular'},
+    {p:'change',ps:'changed',pp:'changed',cat:'Regular'},
+    {p:'finish',ps:'finished',pp:'finished',cat:'Regular'},
+    {p:'learn',ps:'learned',pp:'learned',cat:'Regular'},
+    {p:'enjoy',ps:'enjoyed',pp:'enjoyed',cat:'Regular'},
+    {p:'speak',ps:'spoke',pp:'spoken',cat:'Semi-Regular'},
+    {p:'write',ps:'wrote',pp:'written',cat:'Semi-Regular'},
+    {p:'grow',ps:'grew',pp:'grown',cat:'Semi-Regular'},
+    {p:'see',ps:'saw',pp:'seen',cat:'Semi-Regular'},
+    {p:'run',ps:'ran',pp:'run',cat:'Semi-Regular'},
+    {p:'come',ps:'came',pp:'come',cat:'Semi-Regular'},
+    {p:'give',ps:'gave',pp:'given',cat:'Semi-Regular'},
+    {p:'think',ps:'thought',pp:'thought',cat:'-ought'},
+    {p:'bring',ps:'brought',pp:'brought',cat:'-ought'},
+    {p:'teach',ps:'taught',pp:'taught',cat:'-ought'},
+    {p:'catch',ps:'caught',pp:'caught',cat:'-ought'},
+    {p:'fight',ps:'fought',pp:'fought',cat:'-ought'},
+    {p:'lose',ps:'lost',pp:'lost',cat:'-ought'},
+    {p:'make',ps:'made',pp:'made',cat:'Wanna-Be'},
+    {p:'say',ps:'said',pp:'said',cat:'Wanna-Be'},
+    {p:'find',ps:'found',pp:'found',cat:'Wanna-Be'},
+    {p:'have',ps:'had',pp:'had',cat:'Wanna-Be'},
+    {p:'tell',ps:'told',pp:'told',cat:'Wanna-Be'},
+    {p:'show',ps:'showed',pp:'shown',cat:'Wanna-Be'},
+    {p:'leave',ps:'left',pp:'left',cat:'Wanna-Be'},
+    {p:'stand',ps:'stood',pp:'stood',cat:'Wanna-Be'},
+    {p:'send',ps:'sent',pp:'sent',cat:'Wanna-Be'},
+    {p:'read',ps:'read',pp:'read',cat:'Wanna-Be'},
+    {p:'hit',ps:'hit',pp:'hit',cat:'Repeater'},
+    {p:'cut',ps:'cut',pp:'cut',cat:'Repeater'},
+    {p:'put',ps:'put',pp:'put',cat:'Repeater'},
+    {p:'let',ps:'let',pp:'let',cat:'Repeater'},
+    {p:'set',ps:'set',pp:'set',cat:'Repeater'},
+    {p:'hurt',ps:'hurt',pp:'hurt',cat:'Repeater'},
+    {p:'cost',ps:'cost',pp:'cost',cat:'Repeater'},
+    {p:'spread',ps:'spread',pp:'spread',cat:'Repeater'},
+    {p:'shut',ps:'shut',pp:'shut',cat:'Repeater'},
+    {p:'split',ps:'split',pp:'split',cat:'Repeater'},
+  ],
+  questionTypes:['yesno','choice','write','wrongright'], knownCats:['Regular','Semi-Regular','-ought','Wanna-Be','Repeater'],
+},
+
+// ─── LEVEL 17: TRUE IRREGULARS ───
+{
+  id:17, name:"TRUE IRREGULARS",
+  rule:"Not just irregular — built from different historical verbs.\n'went' came from 'to wend', a completely different verb.\n'be' is assembled from three separate ancient roots.\nThese are ruins of older systems, still standing.",
+  examples:[['go','went','gone'],['be / is / are','was / were','been'],['do','did','done']],
+  verbs:[
+    {p:'go',ps:'went',pp:'gone',cat:'Irregular'},
+    {p:'be',ps:'was/were',pp:'been',cat:'Irregular'},
+    {p:'do',ps:'did',pp:'done',cat:'Irregular'},
+  ],
+  questionTypes:['yesno','choice','write'], knownCats:['Irregular'],
+},
+
+// ─── LEVEL 18: TRUE IRREGULARS AGAIN ───
+{
+  id:18, name:"TRUE IRREGULARS — AGAIN",
+  rule:"Not just irregular — built from different historical verbs.\n'went' came from 'to wend', a completely different verb.\n'be' is assembled from three separate ancient roots.\nThese are ruins of older systems, still standing.",
+  examples:[['go','went','gone'],['be / is / are','was / were','been'],['do','did','done']],
+  verbs:[
+    {p:'go',ps:'went',pp:'gone',cat:'Irregular'},
+    {p:'be',ps:'was/were',pp:'been',cat:'Irregular'},
+    {p:'do',ps:'did',pp:'done',cat:'Irregular'},
+  ],
+  questionTypes:['yesno','choice','write','wrongright'], knownCats:['Irregular'],
+},
+
+// ─── LEVEL 19+: ALL TYPES ───
+{
+  id:19, name:"ALL TYPES",
+  rule:"Every verb type in one arena.\nRegular, Semi-Regular, -Ought, Wanna-Be, Repeater, True Irregular.\nNo hints. No mercy.",
+  examples:[['work','worked','worked'],['speak','spoke','spoken'],['fight','fought','fought'],['find','found','found'],['hit','hit','hit'],['go','went','gone']],
+  verbs:[
+    {p:'go',ps:'went',pp:'gone',cat:'Irregular'},
+    {p:'be',ps:'was/were',pp:'been',cat:'Irregular'},
+    {p:'do',ps:'did',pp:'done',cat:'Irregular'},
+    {p:'work',ps:'worked',pp:'worked',cat:'Regular'},
+    {p:'play',ps:'played',pp:'played',cat:'Regular'},
+    {p:'change',ps:'changed',pp:'changed',cat:'Regular'},
+    {p:'finish',ps:'finished',pp:'finished',cat:'Regular'},
+    {p:'learn',ps:'learned',pp:'learned',cat:'Regular'},
+    {p:'enjoy',ps:'enjoyed',pp:'enjoyed',cat:'Regular'},
+    {p:'explain',ps:'explained',pp:'explained',cat:'Regular'},
+    {p:'create',ps:'created',pp:'created',cat:'Regular'},
+    {p:'suggest',ps:'suggested',pp:'suggested',cat:'Regular'},
+    {p:'develop',ps:'developed',pp:'developed',cat:'Regular'},
+    {p:'speak',ps:'spoke',pp:'spoken',cat:'Semi-Regular'},
+    {p:'write',ps:'wrote',pp:'written',cat:'Semi-Regular'},
+    {p:'grow',ps:'grew',pp:'grown',cat:'Semi-Regular'},
+    {p:'see',ps:'saw',pp:'seen',cat:'Semi-Regular'},
+    {p:'give',ps:'gave',pp:'given',cat:'Semi-Regular'},
+    {p:'run',ps:'ran',pp:'run',cat:'Semi-Regular'},
+    {p:'come',ps:'came',pp:'come',cat:'Semi-Regular'},
+    {p:'break',ps:'broke',pp:'broken',cat:'Semi-Regular'},
+    {p:'fall',ps:'fell',pp:'fallen',cat:'Semi-Regular'},
+    {p:'take',ps:'took',pp:'taken',cat:'Semi-Regular'},
+    {p:'know',ps:'knew',pp:'known',cat:'Semi-Regular'},
+    {p:'fly',ps:'flew',pp:'flown',cat:'Semi-Regular'},
+    {p:'think',ps:'thought',pp:'thought',cat:'-ought'},
+    {p:'buy',ps:'bought',pp:'bought',cat:'-ought'},
+    {p:'bring',ps:'brought',pp:'brought',cat:'-ought'},
+    {p:'teach',ps:'taught',pp:'taught',cat:'-ought'},
+    {p:'catch',ps:'caught',pp:'caught',cat:'-ought'},
+    {p:'fight',ps:'fought',pp:'fought',cat:'-ought'},
+    {p:'lose',ps:'lost',pp:'lost',cat:'-ought'},
+    {p:'keep',ps:'kept',pp:'kept',cat:'-ought'},
+    {p:'build',ps:'built',pp:'built',cat:'-ought'},
+    {p:'make',ps:'made',pp:'made',cat:'Wanna-Be'},
+    {p:'say',ps:'said',pp:'said',cat:'Wanna-Be'},
+    {p:'find',ps:'found',pp:'found',cat:'Wanna-Be'},
+    {p:'have',ps:'had',pp:'had',cat:'Wanna-Be'},
+    {p:'tell',ps:'told',pp:'told',cat:'Wanna-Be'},
+    {p:'show',ps:'showed',pp:'shown',cat:'Wanna-Be'},
+    {p:'leave',ps:'left',pp:'left',cat:'Wanna-Be'},
+    {p:'stand',ps:'stood',pp:'stood',cat:'Wanna-Be'},
+    {p:'send',ps:'sent',pp:'sent',cat:'Wanna-Be'},
+    {p:'read',ps:'read',pp:'read',cat:'Wanna-Be'},
+    {p:'hear',ps:'heard',pp:'heard',cat:'Wanna-Be'},
+    {p:'hold',ps:'held',pp:'held',cat:'Wanna-Be'},
+    {p:'pay',ps:'paid',pp:'paid',cat:'Wanna-Be'},
+    {p:'mean',ps:'meant',pp:'meant',cat:'Wanna-Be'},
+    {p:'hit',ps:'hit',pp:'hit',cat:'Repeater'},
+    {p:'cut',ps:'cut',pp:'cut',cat:'Repeater'},
+    {p:'put',ps:'put',pp:'put',cat:'Repeater'},
+    {p:'let',ps:'let',pp:'let',cat:'Repeater'},
+    {p:'set',ps:'set',pp:'set',cat:'Repeater'},
+    {p:'hurt',ps:'hurt',pp:'hurt',cat:'Repeater'},
+    {p:'cost',ps:'cost',pp:'cost',cat:'Repeater'},
+    {p:'spread',ps:'spread',pp:'spread',cat:'Repeater'},
+    {p:'shut',ps:'shut',pp:'shut',cat:'Repeater'},
+    {p:'split',ps:'split',pp:'split',cat:'Repeater'},
+  ],
+  questionTypes:['yesno','choice','write','wrongright'], knownCats:['Regular','Semi-Regular','-ought','Wanna-Be','Repeater','Irregular'],
+},
+];
+
+// ══════════════════════════════════════
+//  TITLE STARS — very sparse
+// ══════════════════════════════════════
+const titleCanvas = document.getElementById('titleCanvas');
+const tCtx = titleCanvas.getContext('2d');
+const tStars = [];
+
+function initTitleStars() {
+  titleCanvas.width = window.innerWidth;
+  titleCanvas.height = window.innerHeight;
+  tStars.length = 0;
+  for (let i = 0; i < 28; i++) {
+    tStars.push({
+      x: Math.random() * titleCanvas.width,
+      y: Math.random() * titleCanvas.height,
+      s: Math.random() < 0.75 ? 1 : 2,
+    });
+  }
+}
+function drawTitleStars() {
+  tCtx.clearRect(0, 0, titleCanvas.width, titleCanvas.height);
+  tCtx.fillStyle = 'rgba(0,0,0,0.14)';
+  for (const s of tStars) tCtx.fillRect(s.x, s.y, s.s, s.s);
+  requestAnimationFrame(drawTitleStars);
+}
+initTitleStars(); drawTitleStars();
+window.addEventListener('resize', initTitleStars);
+
+// ══════════════════════════════════════
+//  GAME CANVAS — portrait letterbox
+// ══════════════════════════════════════
+const gc = document.getElementById('gameCanvas');
+const gCtx = gc.getContext('2d');
+let GW, GH; // game canvas dimensions
+
+function setupCanvas() {
+  // Portrait phone-sized play area
+  const maxW = Math.min(window.innerWidth, 420);
+  const maxH = window.innerHeight;
+  GW = maxW;
+  GH = maxH;
+  gc.width = GW;
+  gc.height = GH;
+  gc.style.width = GW + 'px';
+  gc.style.height = GH + 'px';
+}
+
+// ══
+...
